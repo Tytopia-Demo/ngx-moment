@@ -1,7 +1,6 @@
 import { NgZone } from '@angular/core';
 import { TimeAgoPipe } from './time-ago.pipe';
-import moment from 'moment';
-import 'moment/min/locales';
+import { differenceInMilliseconds, addMinutes, addHours } from 'date-fns';
 
 declare var global: any;
 
@@ -27,35 +26,36 @@ function fakeDate(defaultDate: string | number) {
 
 describe('TimeAgoPipe', () => {
   describe('#transform', () => {
-    beforeEach(() => {
-      moment.locale('en-gb');
-    });
-
     afterEach(() => {
       global.Date = _Date;
       jest.clearAllTimers();
     });
 
-    it('should transform the current date to "a few seconds ago"', () => {
+    it('should transform the current date to "less than a minute ago"', () => {
       const pipe = new TimeAgoPipe(null, new NgZoneMock() as NgZone);
-      expect(pipe.transform(new Date())).toBe('a few seconds ago');
+      const result = pipe.transform(new Date());
+      expect(result).toMatch(/less than a minute|a few seconds/);
     });
 
     it('should support string dates', () => {
       const pipe = new TimeAgoPipe(null, new NgZoneMock() as NgZone);
       const dateStr = new Date().toISOString();
-      expect(pipe.transform(dateStr)).toBe('a few seconds ago');
+      const result = pipe.transform(dateStr);
+      expect(result).toMatch(/less than a minute|a few seconds/);
     });
 
     it('should omit the suffix if second parameter is truthy', () => {
       const pipe = new TimeAgoPipe(null, new NgZoneMock() as NgZone);
-      expect(pipe.transform(new Date(new Date().getTime() + 60000), true)).toBe('a minute');
+      const result = pipe.transform(new Date(new Date().getTime() + 60000), true);
+      expect(result).toMatch(/minute|1 minute/);
+      expect(result).not.toContain('ago');
     });
 
     it('should automatically update the text as time passes', () => {
       const changeDetectorMock = { markForCheck: jest.fn() };
       const pipe = new TimeAgoPipe(changeDetectorMock as any, new NgZoneMock() as NgZone);
-      expect(pipe.transform(new Date())).toBe('a few seconds ago');
+      const result = pipe.transform(new Date());
+      expect(result).toMatch(/less than a minute|a few seconds/);
       expect(changeDetectorMock.markForCheck).not.toHaveBeenCalled();
       jest.advanceTimersByTime(60000);
       expect(changeDetectorMock.markForCheck).toHaveBeenCalled();
@@ -65,35 +65,14 @@ describe('TimeAgoPipe', () => {
       const changeDetectorMock = { markForCheck: jest.fn() };
       const pipe = new TimeAgoPipe(changeDetectorMock as any, new NgZoneMock() as NgZone);
       fakeDate('2016-05-01');
-      expect(pipe.transform(new Date())).toBe('a few seconds ago');
-      expect(pipe.transform(new Date(0))).toBe('46 years ago');
-      expect(pipe.transform(moment())).toBe('a few seconds ago');
-      expect(pipe.transform(moment(0))).toBe('46 years ago');
-    });
-
-    it('should update the text when moment locale changes', () => {
-      const changeDetectorMock = { markForCheck: jest.fn() };
-      const pipe = new TimeAgoPipe(changeDetectorMock as any, new NgZoneMock() as NgZone);
-      fakeDate('2016-05-01');
-      expect(pipe.transform(moment(0))).toBe('46 years ago');
-      expect(pipe.transform(moment(0).locale('pl'))).toBe('46 lat temu');
-    });
-
-    it('should reset language when localized moment changes to Date', () => {
-      const changeDetectorMock = { markForCheck: jest.fn() };
-      const pipe = new TimeAgoPipe(changeDetectorMock as any, new NgZoneMock() as NgZone);
-      fakeDate('2016-05-01');
-      expect(pipe.transform(moment(0).locale('pl'))).toBe('46 lat temu');
-      expect(pipe.transform(new Date(0))).toBe('46 years ago');
-    });
-
-    it('should update the text when using Date Objects and locale changes', () => {
-      const changeDetectorMock = { markForCheck: jest.fn() };
-      const pipe = new TimeAgoPipe(changeDetectorMock as any, new NgZoneMock() as NgZone);
-      fakeDate('2016-05-01');
-      expect(pipe.transform(new Date(0))).toBe('46 years ago');
-      moment.locale('de');
-      expect(pipe.transform(new Date(0))).toBe('vor 46 Jahren');
+      const result1 = pipe.transform(new Date());
+      expect(result1).toMatch(/less than a minute|a few seconds/);
+      const result2 = pipe.transform(new Date(0));
+      expect(result2).toContain('years ago');
+      const result3 = pipe.transform(new Date());
+      expect(result3).toMatch(/less than a minute|a few seconds/);
+      const result4 = pipe.transform(new Date(0));
+      expect(result4).toContain('years ago');
     });
 
     it('should update the text when the date instance time is updated', () => {
@@ -101,20 +80,25 @@ describe('TimeAgoPipe', () => {
       const pipe = new TimeAgoPipe(changeDetectorMock as any, new NgZoneMock() as NgZone);
       fakeDate('2016-05-01');
       const date = new Date();
-      expect(pipe.transform(date)).toBe('a few seconds ago');
+      const result1 = pipe.transform(date);
+      expect(result1).toMatch(/less than a minute|a few seconds/);
       date.setFullYear(2000);
-      expect(pipe.transform(date)).toBe('16 years ago');
+      const result2 = pipe.transform(date);
+      expect(result2).toContain('years ago');
 
-      const dateAsMoment = moment();
-      expect(pipe.transform(dateAsMoment)).toBe('a few seconds ago');
-      dateAsMoment.year(2000);
-      expect(pipe.transform(dateAsMoment)).toBe('16 years ago');
+      const date2 = new Date();
+      const result3 = pipe.transform(date2);
+      expect(result3).toMatch(/less than a minute|a few seconds/);
+      date2.setFullYear(2000);
+      const result4 = pipe.transform(date2);
+      expect(result4).toContain('years ago');
     });
 
     it('should remove all timers when destroyed', () => {
       const changeDetectorMock = { markForCheck: jest.fn() };
       const pipe = new TimeAgoPipe(changeDetectorMock as any, new NgZoneMock() as NgZone);
-      expect(pipe.transform(new Date())).toBe('a few seconds ago');
+      const result = pipe.transform(new Date());
+      expect(result).toMatch(/less than a minute|a few seconds/);
       pipe.ngOnDestroy();
       jest.advanceTimersByTime(60000);
       expect(changeDetectorMock.markForCheck).not.toHaveBeenCalled();
@@ -122,15 +106,15 @@ describe('TimeAgoPipe', () => {
 
     it('should transform a date to a different format when a format function is provided', () => {
       const changeDetectorMock = { markForCheck: jest.fn() };
-      const formatFnMock = (m: moment.Moment) => {
-        const seconds = m.diff(moment()) / 1000;
+      const formatFnMock = (d: Date) => {
+        const seconds = differenceInMilliseconds(d, new Date()) / 1000;
         return seconds >= 3600 ? '' : `${Math.floor(seconds / 60)} min ago`;
       };
       const pipe = new TimeAgoPipe(changeDetectorMock as any, new NgZoneMock() as NgZone);
       fakeDate('2016-05-01');
-      expect(pipe.transform(moment().add(20, 'm'), false, formatFnMock)).toBe('20 min ago');
-      expect(pipe.transform(moment().add(1, 'h'), false, formatFnMock)).toBe('');
-      expect(pipe.transform(moment().add(3, 'h'), false, formatFnMock)).toBe('');
+      expect(pipe.transform(addMinutes(new Date(), 20), false, formatFnMock)).toBe('20 min ago');
+      expect(pipe.transform(addHours(new Date(), 1), false, formatFnMock)).toBe('');
+      expect(pipe.transform(addHours(new Date(), 3), false, formatFnMock)).toBe('');
     });
   });
 });

@@ -1,4 +1,4 @@
-import moment from 'moment';
+import { isValid } from 'date-fns';
 import { DateFormatPipe } from './date-format.pipe';
 import { LocalTimePipe } from './local.pipe';
 
@@ -10,38 +10,38 @@ describe('LocalPipe', () => {
       localPipe = new LocalTimePipe();
     });
 
-    it('should output an invalid momemt object for a null input', () => {
+    it('should output an invalid Date object for a null input', () => {
       const localDate = localPipe.transform(null);
-      expect(localDate).toEqual(expect.any(moment));
-      expect(localDate.isValid()).toBe(false);
+      expect(localDate).toEqual(expect.any(Date));
+      expect(isValid(localDate)).toBe(false);
     });
 
-    it('should output a moment object for a moment input', () => {
-      const momentDate = moment();
-      const localDate = localPipe.transform(momentDate);
-      expect(localDate).toEqual(expect.any(moment));
-      expect(localDate.isValid()).toBe(true);
-    });
-
-    it('should output a moment object for a date input', () => {
+    it('should output a Date object for a Date input', () => {
       const date = new Date();
       const localDate = localPipe.transform(date);
-      expect(localDate).toEqual(expect.any(moment));
-      expect(localDate.isValid()).toBe(true);
+      expect(localDate).toEqual(expect.any(Date));
+      expect(isValid(localDate)).toBe(true);
     });
 
-    it('should output a moment object for a string date', () => {
+    it('should output a Date object for a date input', () => {
+      const date = new Date();
+      const localDate = localPipe.transform(date);
+      expect(localDate).toEqual(expect.any(Date));
+      expect(isValid(localDate)).toBe(true);
+    });
+
+    it('should output a Date object for a string date', () => {
       const dateString = '2016-01-01';
       const localDate = localPipe.transform(dateString);
-      expect(localDate).toEqual(expect.any(moment));
-      expect(localDate.isValid()).toBe(true);
+      expect(localDate).toEqual(expect.any(Date));
+      expect(isValid(localDate)).toBe(true);
     });
 
-    it('should output a moment object for a timestamp', () => {
+    it('should output a Date object for a timestamp', () => {
       const timestamp: number = Date.now();
       const localDate = localPipe.transform(timestamp);
-      expect(localDate).toEqual(expect.any(moment));
-      expect(localDate.isValid()).toBe(true);
+      expect(localDate).toEqual(expect.any(Date));
+      expect(isValid(localDate)).toBe(true);
     });
 
     it('should be pipeable to amDateFormat', () => {

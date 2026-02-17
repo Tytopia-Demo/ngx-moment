@@ -1,29 +1,29 @@
 /* ngx-moment (c) 2015, 2016 Uri Shaked / MIT Licence */
 
 import { Pipe, ChangeDetectorRef, PipeTransform, OnDestroy, NgZone } from '@angular/core';
-import moment from 'moment';
+import { formatDistance, differenceInMinutes, parseISO, isValid } from 'date-fns';
 
 @Pipe({ name: 'amTimeAgo', pure: false })
 export class TimeAgoPipe implements PipeTransform, OnDestroy {
   private currentTimer: number | null;
 
-  private lastTime: Number;
-  private lastValue: moment.MomentInput;
+  private lastTime: number;
+  private lastValue: Date | string | number;
   private lastOmitSuffix: boolean;
   private lastLocale?: string;
   private lastText: string;
-  private formatFn: (m: moment.Moment) => string;
+  private formatFn: (d: Date) => string;
 
   constructor(private cdRef: ChangeDetectorRef, private ngZone: NgZone) {}
 
-  format(m: moment.Moment) {
-    return m.from(moment(), this.lastOmitSuffix);
+  format(d: Date) {
+    return formatDistance(d, new Date(), { addSuffix: !this.lastOmitSuffix });
   }
 
   transform(
-    value: moment.MomentInput,
+    value: Date | string | number,
     omitSuffix?: boolean,
-    formatFn?: (m: moment.Moment) => string,
+    formatFn?: (d: Date) => string,
   ): string {
     if (this.hasChanged(value, omitSuffix)) {
       this.lastTime = this.getTime(value);
@@ -33,7 +33,7 @@ export class TimeAgoPipe implements PipeTransform, OnDestroy {
       this.formatFn = formatFn || this.format.bind(this);
       this.removeTimer();
       this.createTimer();
-      this.lastText = this.formatFn(moment(value));
+      this.lastText = this.formatFn(this.parseDate(value));
     } else {
       this.createTimer();
     }
@@ -50,13 +50,13 @@ export class TimeAgoPipe implements PipeTransform, OnDestroy {
       return;
     }
 
-    const momentInstance = moment(this.lastValue);
-    const timeToUpdate = this.getSecondsUntilUpdate(momentInstance) * 1000;
+    const dateInstance = this.parseDate(this.lastValue);
+    const timeToUpdate = this.getSecondsUntilUpdate(dateInstance) * 1000;
 
     this.currentTimer = this.ngZone.runOutsideAngular(() => {
       if (typeof window !== 'undefined') {
         return window.setTimeout(() => {
-          this.lastText = this.formatFn(moment(this.lastValue));
+          this.lastText = this.formatFn(this.parseDate(this.lastValue));
 
           this.currentTimer = null;
           this.ngZone.run(() => this.cdRef.markForCheck());
@@ -74,8 +74,8 @@ export class TimeAgoPipe implements PipeTransform, OnDestroy {
     }
   }
 
-  private getSecondsUntilUpdate(momentInstance: moment.Moment) {
-    const howOld = Math.abs(moment().diff(momentInstance, 'minute'));
+  private getSecondsUntilUpdate(dateInstance: Date) {
+    const howOld = Math.abs(differenceInMinutes(new Date(), dateInstance));
     if (howOld < 1) {
       return 1;
     } else if (howOld < 60) {
@@ -87,7 +87,7 @@ export class TimeAgoPipe implements PipeTransform, OnDestroy {
     }
   }
 
-  private hasChanged(value: moment.MomentInput, omitSuffix?: boolean): boolean {
+  private hasChanged(value: Date | string | number, omitSuffix?: boolean): boolean {
     return (
       this.getTime(value) !== this.lastTime ||
       this.getLocale(value) !== this.lastLocale ||
@@ -95,17 +95,29 @@ export class TimeAgoPipe implements PipeTransform, OnDestroy {
     );
   }
 
-  private getTime(value: moment.MomentInput): number {
-    if (moment.isDate(value)) {
+  private getTime(value: Date | string | number): number {
+    if (value instanceof Date) {
       return value.getTime();
-    } else if (moment.isMoment(value)) {
-      return value.valueOf();
     } else {
-      return moment(value).valueOf();
+      return this.parseDate(value).getTime();
     }
   }
 
-  private getLocale(value: moment.MomentInput): string | null {
-    return moment.isMoment(value) ? value.locale() : moment.locale();
+  private getLocale(value: Date | string | number): string | null {
+    // date-fns doesn't have built-in locale on date objects
+    // Always return a consistent value
+    return 'en';
+  }
+
+  private parseDate(value: Date | string | number): Date {
+    if (value instanceof Date) {
+      return value;
+    } else if (typeof value === 'string') {
+      const date = parseISO(value);
+      return isValid(date) ? date : new Date(value);
+    } else if (typeof value === 'number') {
+      return new Date(value);
+    }
+    return new Date();
   }
 }

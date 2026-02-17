@@ -1,11 +1,12 @@
 /* ngx-moment (c) 2015, 2016 Uri Shaked / MIT Licence */
 
 import { Pipe, PipeTransform } from '@angular/core';
-import moment from 'moment';
+import { fromUnixTime } from 'date-fns';
 
 @Pipe({ name: 'amFromUnix' })
 export class FromUnixPipe implements PipeTransform {
-  transform(value: number | string, ...args: string[]): any {
-    return typeof value === 'string' ? moment.unix(parseInt(value, 10)) : moment.unix(value);
+  transform(value: number | string, ...args: string[]): Date {
+    const timestamp = typeof value === 'string' ? parseInt(value, 10) : value;
+    return fromUnixTime(timestamp);
   }
 }
